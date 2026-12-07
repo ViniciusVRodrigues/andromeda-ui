@@ -216,7 +216,7 @@ aria-labelledby>` e o SVG do Recharts recebe `role="img"` + `aria-label` "Títul
 
 ### Arrasto
 
-`@dnd-kit/core` + `@dnd-kit/sortable` com `coordinateGetter` por índice (setas andam pela ordem, não pela geometria), sem transform nos vizinhos e reordenação só ao soltar. A alternativa sem arrasto (WCAG 2.5.7) é o menu ⋯.
+`@dnd-kit/core` + `@dnd-kit/sortable` com `coordinateGetter` por índice (setas andam pela ordem, não pela geometria), sem transform nos vizinhos e reordenação só ao soltar. A alternativa sem arrasto (WCAG 2.5.7) é o menu ⋯. `@dnd-kit/react` 0.x foi descartado (teclado pela geometria, API instável); plano B: `pragmatic-drag-and-drop`.
 
 ## Verificação
 

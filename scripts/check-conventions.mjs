@@ -13,15 +13,17 @@ const LEGACY_CSS_MAX_BYTES = 169044;
 
 // Cor escrita à mão em JS/JSX (hex entre aspas, rgb(), hsl()). As cores vêm de tokens.css.
 // Teto por arquivo com o que existe hoje; arquivo novo não entra.
-const COLOR = /["'`(:,\s]#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g;
+// Hex conta se vier colado a aspas/crase, ou se tiver letra (para não pegar "#4741" de work item).
+const COLOR =
+  /["'`]#[0-9a-fA-F]{3,8}\b|(?<![\w&])#(?=[0-9a-fA-F]*[a-fA-F])[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g;
+const stripComments = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const COLOR_ALLOWLIST = {
   "src/app/ShellLayout.jsx": 3,
   "src/components/charts/Charts.jsx": 11, // paleta dos gráficos
   "src/components/ThemeSwitcher.jsx": 3, // amostras das paletas
-  "src/components/tweaks/TweaksPanel.jsx": 69, // painel de ajustes de dev
+  "src/components/tweaks/TweaksPanel.jsx": 51, // painel de ajustes de dev
   "src/features/auth/LoginScreen.jsx": 1, // fallback de var(--color-error, ...)
   "src/features/auth/SignupScreen.jsx": 1,
-  "src/features/dashboard/v2/views/shared.jsx": 1,
   "src/features/integrations/IntegrationTab.jsx": 14,
   "src/features/onboarding/OnboardingScreen.jsx": 3,
 };
@@ -45,7 +47,7 @@ for (const f of files) {
   if (/(?:from\s+|import\s*\()["'][^"']*services\/api(?:\.js)?["']/.test(text)) {
     errors.push(`${f}: services/api.js foi removido; use core/api/client.js e features/<x>/api.js`);
   }
-  const colors = (text.match(COLOR) || []).length;
+  const colors = (stripComments(text).match(COLOR) || []).length;
   const max = COLOR_ALLOWLIST[f] ?? 0;
   if (colors > max) {
     errors.push(
