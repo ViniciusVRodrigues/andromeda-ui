@@ -26,30 +26,7 @@ Estado na URL: `?escopo=org|<projectId>&visao=individual|equipe|projeto&aba=&spr
 
 ## Estrutura
 
-- `api.js` — uma função por endpoint (`api.get` do `core/api/client.js`) e um **adaptador por visão** que converte
-  o formato do servidor para o que os widgets leem: timestamps ISO (`asOf`, `…At`) viram ms; durações DS
-  `{p50, p90, n}` ganham o p50 no nome que o widget lê (ex.: `kpis.cycleTimeHours` → `avgCycleTimeHours`; séries
-  em dias → `leadTimeDays`) e o objeto inteiro em `<nome>Ds` (os KPIs mostram "p90 … · n itens" com
-  `fmtDsSpread`); mapas `byModel{}`/`byProject{}` viram uma chave por linha; `repos[].displayName` → `repo`;
-  `vcsLinked` alimenta o `githubLinked` dos widgets (GitHub ou Azure Repos). `dataFreshness` passa intacto.
-  Projetos: `GET /v1/projects` (`member` de `memberIds` × usuário atual, `team: null` — o DTO não tem time);
-  sprints: `GET /v1/projects/{id}/sprints` (`finishDate → endDate`, sem FUTURE, mais recente primeiro).
-- `hooks.js` — React Query, `keepPreviousData` (troca de filtro esmaece a tela em vez de piscar esqueleto);
-  `usePendingAllocations` (`GET /v1/ai/allocations/pending-batches`) para o aviso de alocação.
-- `highlights.js` — leituras automáticas do topo de cada visão/sub-aba (funções puras, limiares nomeados).
-- `kit/` — `Panel` (eyebrow, título, `?` com "como ler", fonte, **Gráfico/Tabela**, `note`, `experimental`),
-  `Section`, `KpiTile`/`DeltaBadge`, `BarList`/`SegmentBar`/`Meter`/`Legend`, `DataTable`, selos (`GradeBadge`
-  traduz `ELITE/HIGH/MEDIUM/LOW`), gráficos Recharts.
-- `catalog.js`, `layout.js`, `DashboardGrid.jsx`, `widgets/` — Resumo personalizável (ver **Personalização**).
-- `views/` — Resumos (montam o grid a partir do catálogo): `IndividualView`, `TeamView`, `ProjectView`,
-  `OrganizationView`. Sub-abas fixas: `TeamFlowView`, `RoadmapView`, `QualityView` (desenham os mesmos widgets do
-  catálogo na grade fixa delas), `IntegrationsView`. Cada visão trata erro (`ViewError`: 403/404 explicam, o resto
-  tem "Tentar de novo") e mostra o `ViewRefresh` (`RefreshControl` com o `dataFreshness` da resposta + Atualizar
-  do projeto; na organização/integrações só a data).
-- Herdado do dashboard antigo (decisão 3): **Atualizar** (`ViewRefresh`; ao concluir invalida
-  `["dashboards-v2"]`), **aviso de alocação de IA pendente** (`components/PendingAllocationsBanner.jsx`, na
-  página, para quem vê o próprio Uso de IA e tem a casca) e o link **"Editar no backlog →"** nos itens da
-  Individual (a edição inline de esforço/complexidade não veio — decisão da pessoa).
+`api.js` traz um adaptador por visão do formato do servidor para o que os widgets leem; mudou o contrato, mude o adaptador, não o widget. O resto da pasta se lê pelo `ls`.
 
 ## O que cada visão usa
 
@@ -237,26 +214,9 @@ aria-labelledby>` e o SVG do Recharts recebe `role="img"` + `aria-label` "Títul
 - **Celular**: destaques viram carrossel horizontal < 600 px (a lista ganha foco para rolar pelo teclado).
 - e2e: `e2e/dashboards-a11y.spec.js` (varre todo texto visível do dashboard nas três paletas — `lowContrastTexts`).
 
-### Biblioteca de arrasto (spike 3.1, 2026-10-11): `@dnd-kit/core` 6.3.1 + `@dnd-kit/sortable` 10.0.0
+### Arrasto
 
-Spike numa grade de 12 colunas com tamanhos mistos (4/8/6/6/4/4/4/12), `KeyboardSensor`, Chromium:
-
-- **Clássica com os padrões** (`rectSortingStrategy` + `sortableKeyboardCoordinates`): o teclado anda pela
-  geometria — uma seta → para a direita levou o item da posição 1 para a 6. `rectSortingStrategy` desloca os vizinhos
-  para os retângulos uns dos outros, o que com larguras diferentes sobrepõe cartões.
-- **`@dnd-kit/react` 0.5.0**: reordena o DOM durante o arrasto (lida bem com tamanhos mistos), mas o teclado também
-  anda pela geometria (uma seta → item da posição 1 para a 3), os anúncios padrão são em inglês, duplica o
-  nó arrastado no DOM e a linha é 0.x com betas mensais (última 0.5.1-beta em 2026-09-12) — API ainda instável.
-- **Clássica ajustada** — o que vale para o P3b: `coordinateGetter` **por índice** (setas = posição anterior/seguinte
-  na ordem da seção, mira o retângulo do item ±1 a partir do `over` atual), `strategy={() => null}` (sem transform
-  nos vizinhos) e, no teclado, reordenar só ao soltar. Resultado exato: seta → = posição 2 de 8; Esc devolve à
-  origem; anúncios pt-BR pelo `accessibility.announcements` do `DndContext` ("Pegou X, posição 2 de 7…").
-- **Ponteiro**: reordenar ao vivo no `onDragOver` derivou (soltar sobre o 7º item deixou o arrastado no 4º — cada
-  reordenação muda o layout e dispara outra colisão). No P3b: reordenar só ao soltar (com marcador de soltura) ou
-  ajustar a colisão (`closestCenter` + histerese).
-- **Por que a clássica**: API estável, anúncios e teclado configuráveis no ponto certo, React 18 ok. O risco é não
-  publicar desde dez/2024; plano B continua `pragmatic-drag-and-drop` + menu ⋯ (que já é a alternativa sem arrasto
-  da WCAG 2.5.7). Carregar com `React.lazy` só no modo de edição. Nada de arrasto na UI até o P3b.
+`@dnd-kit/core` + `@dnd-kit/sortable` com `coordinateGetter` por índice (setas andam pela ordem, não pela geometria), sem transform nos vizinhos e reordenação só ao soltar. A alternativa sem arrasto (WCAG 2.5.7) é o menu ⋯. `@dnd-kit/react` 0.x foi descartado (teclado pela geometria, API instável); plano B: `pragmatic-drag-and-drop`.
 
 ## Verificação
 
@@ -271,33 +231,7 @@ Para mudar dado de teste: altere o mundo simulado ou a conversão e rode o scrip
 desconhecidas com o replay (casca do admin em `screenshots.spec.js`). Teste com screenshot congela o relógio em
 `DASH_NOW` (o "agora" das fixtures) antes de navegar.
 
-`e2e/dashboards-v2.spec.js`: as três telas por permissão, sub-abas (sem Práticas de IA; integrações por
-permissão), adaptador (p90 ao lado do p50, notas DORA, `byModel` em colunas, `byLogin`, `AZURE_DEVOPS`,
-sem "[object Object]"/NaN), sprint passada por deep-link e FUTURE fora do seletor, frescor + aviso de alocação,
-link para o backlog, erro 403/500 da visão; grid sem colunas sobrando em 390/820/1440, ordem padrão e layout salvo
-com id desconhecido nas quatro visões; widgets das sub-abas no Resumo (fonte secundária atrasada ou com erro só
-no próprio cartão) e `equipe.prs-abertos` ligado pelo `/team/flow`.
-`e2e/dashboards-edit.spec.js`: só teclado (pegar/mover/soltar/Esc com os anúncios; a posição do teclado é lógica,
-não geométrica — ver `indexCoordinates` em `edit/EditGrid.jsx`), ocultar + desfazer, catálogo, tamanhos, menu ⋯ +
-Ctrl+Z + persistência no reload, restaurar, descartar, celular 390, reduced motion, alvos ≥ 44 px, painel vazio,
-widget novo e dica de primeiro uso; DELETE e PUT falhando, 409 com duas páginas, região do Drawer, widget sozinho
-sem menu, toast e fim da página em 360, atalho de teclado no celular, contraste nas três paletas, a mesma
-referência de largura em 600–700 px e o Personalizar desabilitado até o layout salvo chegar.
-`e2e/dashboards-a11y.spec.js`: contraste, alvos, teclado, gráficos acessíveis, barra fixa e reduced motion.
-
-Specs migrados do dashboard antigo na troca (P5), todos contra o servidor falso: `dashboard-rework.spec.js`
-(destaques com números, KPI com p90 e variação, item com tipo/#id, histórico entre sprints),
-`dashboard-effort-ai.spec.js` (tokens em milhões, alocação do dia por item, comprometido × entregue da Equipe),
-`metrics-correctness.spec.js` (KPIs da organização e portfólio, `method` do DORA, CFR em %, custo não alocado
-fora do custo do time), `on-demand-refresh.spec.js` (Atualizar: progresso, parcial, 429),
-`individual-work-insights.spec.js` (PR → item ligado e 1ª review, reviews feitas),
-`project-scoped-permissions.spec.js` (Equipe some no projeto sem `DASHBOARD_TEAM`) e `dashboards-v2.spec.js` (a
-troca: o antigo parâmetro de versão não muda nada, sem botões de alternar, a antiga rota de demonstração pede
-sessão).
-Baselines (só no Docker: `E2E_PORT=<porta> npm run e2e:docker`): `dashboard-individual.png`,
-`dashboard-individual-ai.png`, `dashboard-individual-prs.png`, `dashboard-team.png`, `dashboard-org.png`,
-`dashboard-project.png`, `refresh-control-running.png` e `shell-dashboard.png` (casca do admin, visão geral da
-organização).
+O que cada spec cobre está no próprio `e2e/dashboards-*.spec.js`. Baselines só no Docker (`npm run e2e:docker`).
 
 ## Organização · IA e entrega por sprint (complexidade-esforco UI-5)
 
