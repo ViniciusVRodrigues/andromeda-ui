@@ -5,7 +5,7 @@
  * Em produção, defina VITE_API_BASE_URL no ambiente de build.
  *
  * As funções de domínio NÃO vivem aqui: cada feature tem seu features/<x>/api.js
- * delegando a este client. services/api.js é um barrel de transição (deprecated). */
+ * delegando a este client. */
 
 import { friendlyMessage } from "./errorMessages.js";
 
